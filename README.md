@@ -30,6 +30,15 @@ Database checks: `npm run test:db` runs `supabase/tests/flow.sql` (task lifecycl
 3. Create a Vercel project from this repository and set the variables from `.env.example`.
 4. `vercel.json` runs `/api/cron` once a day (the free Vercel plan limit): expires stale tasks and alerts admins about tasks without offers. The admin page always lists tasks with no offer after an hour.
 
+## Pilot metrics
+
+`supabase/migrations/0003_pilot_metrics.sql` adds `pilot_weekly_metrics(weeks)`: one row per week (weeks start Sunday, Israel time) with tasks posted, % that got an offer within 24h, median time to first offer, completed jobs and running total, revenue, reviews, new and returning customers, and provider activity. Admins only.
+
+- The admin page shows the last 12 weeks next to the targets (150 completed jobs by week 12, over 70% with an offer within 24h).
+- From the Supabase SQL editor: `select * from pilot_weekly_metrics();`
+- Weekly report: set `WEEKLY_REPORT=on` in Vercel and the daily cron sends admins last week's summary over WhatsApp/SMS every Sunday. To send one now: `curl -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron?weekly"`.
+- Tests: `supabase/tests/metrics.sql` (part of `npm run test:db`).
+
 ## Flow
 
 Customer posts a task → matching approved providers are notified → providers send offers → customer chooses one → the address and chat open for the two of them → either side marks it done → both rate each other.

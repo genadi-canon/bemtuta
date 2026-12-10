@@ -75,3 +75,25 @@ export type Review = {
 export function nameOf(row: { name_he: string; name_ru: string }, lang: Lang) {
   return lang === "ru" ? row.name_ru : row.name_he;
 }
+
+// One row of public.pilot_weekly_metrics() (supabase/migrations/0003_pilot_metrics.sql).
+export type PilotWeek = {
+  week_start: string;
+  tasks_created: number;
+  offer_24h_pct: number | null;
+  median_first_offer_min: number | null;
+  tasks_no_offer: number;
+  tasks_assigned: number;
+  tasks_cancelled: number;
+  tasks_expired: number;
+  completed: number;
+  completed_total: number;
+  revenue_nis: number;
+  reviews: number;
+  avg_stars: number | null;
+  new_customers: number;
+  returning_customers: number;
+  new_providers: number;
+  active_providers: number;
+  approved_providers: number;
+};

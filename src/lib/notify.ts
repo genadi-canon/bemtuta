@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dicts, type Lang } from "@/lib/i18n";
 
-type Kind = "newTask" | "newOffer" | "chosen" | "newMessage" | "reviewRequest" | "providerApproved" | "noOffers";
+type Kind = "newTask" | "newOffer" | "chosen" | "newMessage" | "reviewRequest" | "providerApproved" | "noOffers" | "weeklyReport";
 
 const texts: Record<Lang, Record<Kind, string>> = {
   he: {
@@ -13,6 +13,7 @@ const texts: Record<Lang, Record<Kind, string>> = {
     reviewRequest: "העבודה סומנה כבוצעה. נשמח לדירוג: {title}",
     providerApproved: "הפרופיל שלך אושר! אפשר להתחיל לשלוח הצעות.",
     noOffers: "[ניהול] משימה בלי הצעות כבר שעה: {title}",
+    weeklyReport: "[ניהול] {title}",
   },
   ru: {
     newTask: "Новое задание рядом с вами: {title}",
@@ -22,6 +23,7 @@ const texts: Record<Lang, Record<Kind, string>> = {
     reviewRequest: "Работа отмечена как выполненная. Оставьте отзыв: {title}",
     providerApproved: "Ваш профиль одобрен! Можно отправлять предложения.",
     noOffers: "[Админ] Задание без предложений уже час: {title}",
+    weeklyReport: "[Админ] {title}",
   },
 };
 
@@ -49,7 +51,12 @@ async function sendTwilio(to: string, body: string) {
 }
 
 // Sends one notification per user, in each user's language, with a link to the task.
-export async function notifyUsers(userIds: string[], kind: Kind, vars: { title?: string; taskId?: string } = {}) {
+// `text` fills {title} with a different string per language (used by the weekly report).
+export async function notifyUsers(
+  userIds: string[],
+  kind: Kind,
+  vars: { title?: string; taskId?: string; text?: Record<Lang, string> } = {},
+) {
   if (userIds.length === 0) return;
   const admin = createAdminClient();
   const { data: profiles } = await admin.from("profiles").select("id, lang").in("id", userIds);
@@ -60,7 +67,7 @@ export async function notifyUsers(userIds: string[], kind: Kind, vars: { title?:
       const phone = data.user?.phone ? `+${data.user.phone.replace(/^\+/, "")}` : null;
       if (!phone) return;
       const lang: Lang = p.lang === "ru" ? "ru" : "he";
-      let body = texts[lang][kind].replace("{title}", vars.title ?? "");
+      let body = texts[lang][kind].replace("{title}", vars.text?.[lang] ?? vars.title ?? "");
       if (vars.taskId) body += `\n${base}/tasks/${vars.taskId}`;
       body += `\n— ${dicts[lang].appName}`;
       await sendTwilio(phone, body);
