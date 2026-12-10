@@ -44,6 +44,8 @@ export type Task = {
   chosen_offer_id: string | null;
   chosen_provider_id: string | null;
   final_price: number | null;
+  /** Live offers on the task (migration 0002). Missing on databases without that migration. */
+  offer_count?: number;
   created_at: string;
   done_at: string | null;
 };
@@ -75,3 +77,6 @@ export type Review = {
 export function nameOf(row: { name_he: string; name_ru: string }, lang: Lang) {
   return lang === "ru" ? row.name_ru : row.name_he;
 }
+
+/** Matches public.max_offers() in supabase/migrations/0002_offer_cap_and_categories.sql. */
+export const MAX_OFFERS = 5;

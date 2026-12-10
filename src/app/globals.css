@@ -37,3 +37,19 @@
     @apply mb-4 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900;
   }
 }
+
+/* Rating input: the labels are in DOM order 5..1 and shown reversed, so the chosen
+   star and every label after it in the DOM (the lower values) light up. */
+.star-input label:has(input:checked) span,
+.star-input label:has(input:checked) ~ label span {
+  @apply text-amber-500;
+}
+@media (hover: hover) {
+  .star-input label:hover span,
+  .star-input label:hover ~ label span {
+    @apply text-amber-400;
+  }
+}
+.star-input label:has(input:focus-visible) span {
+  @apply rounded outline outline-2 outline-teal-600;
+}

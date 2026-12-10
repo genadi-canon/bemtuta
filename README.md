@@ -21,7 +21,7 @@ Make yourself an admin:
 update profiles set is_admin = true where id = '<your user id>';
 ```
 
-Database checks: `npm run test:db` runs `supabase/tests/flow.sql` (task lifecycle and row-level security) against the local database.
+Database checks: `npm run test:db` runs `supabase/tests/flow.sql` (task lifecycle and row-level security) and `supabase/tests/offer_cap.sql` (at most 5 live offers per task) against the local database.
 
 ## Production
 
