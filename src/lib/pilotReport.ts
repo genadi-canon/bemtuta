@@ -64,3 +64,33 @@ export function weeklyReportText(w: PilotWeek, lang: Lang) {
     `${l.providers}: ${w.new_providers} / ${w.active_providers} / ${w.approved_providers}`,
   ].join("\n");
 }
+
+// Pilot gates by pilot week. Week 1 starts on PILOT_START, a Sunday like every metrics week. The plan counts weeks
+// Monday to Sunday from Dec 14, so each gate here closes one day before its date in the plan (week 2: Dec 26, week 12: Mar 6).
+export const PILOT_START = process.env.PILOT_START ?? "2026-12-13";
+
+type Gate = { approvedProviders?: number; completedTotal?: number; offer24hPct?: number };
+export const PILOT_GATES: Record<number, Gate> = {
+  2: { approvedProviders: 20 },
+  6: { completedTotal: 40, offer24hPct: PILOT_TARGET_OFFER_24H },
+  9: { completedTotal: 90 },
+  12: { completedTotal: PILOT_TARGET_COMPLETED },
+};
+
+// 1-based pilot week for a week_start date, or null before the pilot.
+export function pilotWeek(weekStart: string) {
+  const days = (Date.parse(`${weekStart}T00:00:00Z`) - Date.parse(`${PILOT_START}T00:00:00Z`)) / 86_400_000;
+  return days < 0 ? null : Math.floor(days / 7) + 1;
+}
+
+// Whether a week met its gate: true / false, or null when the week has no gate.
+// "Approved providers" is today's count (no history is kept), so it is only exact for the current week.
+export function gateMet(w: PilotWeek) {
+  const n = pilotWeek(w.week_start);
+  const g = n === null ? undefined : PILOT_GATES[n];
+  if (!g) return null;
+  if (g.approvedProviders !== undefined && w.approved_providers < g.approvedProviders) return false;
+  if (g.completedTotal !== undefined && w.completed_total < g.completedTotal) return false;
+  if (g.offer24hPct !== undefined && (w.offer_24h_pct ?? 0) < g.offer24hPct) return false;
+  return true;
+}

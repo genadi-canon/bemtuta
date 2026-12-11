@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PILOT_TARGET_COMPLETED, PILOT_TARGET_OFFER_24H } from "@/lib/pilotReport";
+import { PILOT_GATES, gateMet, pilotWeek } from "@/lib/pilotReport";
 import type { PilotWeek } from "@/lib/types";
 
 // Weekly pilot metrics as CSV, for a Google Sheet:
@@ -8,11 +8,12 @@ import type { PilotWeek } from "@/lib/types";
 // Aggregates only, no personal data. Without METRICS_KEY set, the route is off.
 export const dynamic = "force-dynamic";
 
-const columns: [keyof PilotWeek | "target_total" | "target_24h", string][] = [
+type Extra = "pilot_week" | "gate_approved" | "gate_total" | "gate_24h" | "gate_met";
+const columns: [keyof PilotWeek | Extra, string][] = [
   ["week_start", "שבוע (מיום ראשון)"],
+  ["pilot_week", "שבוע פיילוט"],
   ["tasks_created", "משימות שפורסמו"],
   ["offer_24h_pct", "% עם הצעה תוך 24 שעות"],
-  ["target_24h", "יעד 24 שעות %"],
   ["median_first_offer_min", "חציון דקות להצעה ראשונה"],
   ["tasks_no_offer", "בלי הצעה"],
   ["tasks_assigned", "נבחר נותן שירות"],
@@ -20,7 +21,6 @@ const columns: [keyof PilotWeek | "target_total" | "target_24h", string][] = [
   ["tasks_expired", "פג תוקף"],
   ["completed", "הושלמו בשבוע"],
   ["completed_total", "הושלמו מצטבר"],
-  ["target_total", "יעד מצטבר"],
   ["revenue_nis", "מחזור ₪"],
   ["reviews", "ביקורות"],
   ["avg_stars", "דירוג ממוצע"],
@@ -29,7 +29,32 @@ const columns: [keyof PilotWeek | "target_total" | "target_24h", string][] = [
   ["new_providers", "נותני שירות שנרשמו"],
   ["active_providers", "נותני שירות ששלחו הצעות"],
   ["approved_providers", "נותני שירות מאושרים (היום)"],
+  ["gate_approved", "יעד: נותני שירות מאושרים"],
+  ["gate_total", "יעד: הושלמו מצטבר"],
+  ["gate_24h", "יעד: % הצעה תוך 24 שעות"],
+  ["gate_met", "עמידה ביעד"],
 ];
+
+function value(w: PilotWeek, k: keyof PilotWeek | Extra) {
+  const n = pilotWeek(w.week_start);
+  const g = n === null ? undefined : PILOT_GATES[n];
+  switch (k) {
+    case "pilot_week":
+      return n;
+    case "gate_approved":
+      return g?.approvedProviders;
+    case "gate_total":
+      return g?.completedTotal;
+    case "gate_24h":
+      return g?.offer24hPct;
+    case "gate_met": {
+      const met = gateMet(w);
+      return met === null ? "" : met ? "✓" : "✗";
+    }
+    default:
+      return w[k];
+  }
+}
 
 function sameKey(a: string, b: string) {
   const x = Buffer.from(a);
@@ -57,8 +82,7 @@ export async function GET(request: Request) {
     .reverse() // oldest first, so new weeks append at the bottom of the sheet
     .map((w) =>
       columns
-        .map(([k]) => (k === "target_total" ? PILOT_TARGET_COMPLETED : k === "target_24h" ? PILOT_TARGET_OFFER_24H : w[k]))
-        .map(cell)
+        .map(([k]) => cell(value(w, k)))
         .join(","),
     );
   const csv = [columns.map(([, h]) => cell(h)).join(","), ...rows].join("\n") + "\n";
