@@ -37,6 +37,7 @@ Database checks: `npm run test:db` runs `supabase/tests/flow.sql` (task lifecycl
 - The admin page shows the last 12 weeks next to the targets (150 completed jobs by week 12, over 70% with an offer within 24h).
 - From the Supabase SQL editor: `select * from pilot_weekly_metrics();`
 - Weekly report: set `WEEKLY_REPORT=on` in Vercel and the daily cron sends admins last week's summary over WhatsApp/SMS every Sunday. To send one now: `curl -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron?weekly"`.
+- Google Sheet: set `METRICS_KEY` in Vercel to a long random string, then in the sheet `=IMPORTDATA("https://<site>/api/metrics?key=<METRICS_KEY>")`. One row per week, oldest first, Hebrew headers, aggregates only.
 - Tests: `supabase/tests/metrics.sql` (part of `npm run test:db`).
 
 ## Flow
