@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { adminCloseReport, adminSetProviderStatus } from "@/app/actions";
 import { fmtDateTime } from "@/lib/format";
 import SubmitButton from "@/components/SubmitButton";
-import type { ProviderProfile, Task } from "@/lib/types";
+import type { PilotWeek, ProviderProfile, Task } from "@/lib/types";
+import { PILOT_TARGET_COMPLETED, PILOT_TARGET_OFFER_24H, fmtMinutes, fmtWeek } from "@/lib/pilotReport";
 
 type Report = { id: string; reporter_id: string; task_id: string | null; reason: string; created_at: string };
 
@@ -16,14 +17,16 @@ export default async function AdminPage() {
 
   const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
   const monthAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  const [{ data: pending }, { data: openTasks }, { data: reports }, { data: allTasks }, { data: offers }, { data: reviews }] = await Promise.all([
+  const [{ data: pending }, { data: openTasks }, { data: reports }, { data: allTasks }, { data: offers }, { data: reviews }, { data: weekly }] = await Promise.all([
     supabase.from("provider_profiles").select("*").eq("status", "pending").order("created_at"),
     supabase.from("tasks").select("*, offers(count)").eq("status", "open").lt("created_at", hourAgo).order("created_at"),
     supabase.from("reports").select("*").eq("status", "open").order("created_at", { ascending: false }),
     supabase.from("tasks").select("id, customer_id, chosen_provider_id, status, created_at, done_at"),
     supabase.from("offers").select("task_id, created_at"),
     supabase.from("reviews").select("stars").eq("role", "customer"),
+    supabase.rpc("pilot_weekly_metrics", { p_weeks: 12 }),
   ]);
+  const weeks = (weekly ?? []) as PilotWeek[];
 
   // Contact details and documents for providers waiting for approval.
   const pendingRows = await Promise.all(
@@ -87,6 +90,45 @@ export default async function AdminPage() {
               <div className="text-xs text-stone-500">{label}</div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="h2">{t.admin.weekly}</h2>
+        <p className="mb-2 text-xs text-stone-500">{t.admin.weeklyNote}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-center text-sm">
+            <thead className="text-xs text-stone-500">
+              <tr>
+                {[t.admin.colWeek, t.admin.colCreated, t.admin.colOffer24h, t.admin.colMedian, t.admin.colCompleted, t.admin.colTotal, t.admin.colStars, t.admin.colCustomers, t.admin.colProviders].map((h) => (
+                  <th key={h} className="px-2 py-1 font-normal">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((w) => (
+                <tr key={w.week_start} className="border-t border-stone-200">
+                  <td className="px-2 py-1" dir="ltr">{fmtWeek(w.week_start, lang)}</td>
+                  <td className="px-2 py-1">{w.tasks_created}</td>
+                  <td className={`px-2 py-1 ${w.offer_24h_pct !== null && w.offer_24h_pct < PILOT_TARGET_OFFER_24H ? "text-red-600" : ""}`}>
+                    {w.offer_24h_pct === null ? "—" : `${w.offer_24h_pct}%`}
+                  </td>
+                  <td className="px-2 py-1" dir="ltr">{fmtMinutes(w.median_first_offer_min)}</td>
+                  <td className="px-2 py-1">{w.completed}</td>
+                  <td className="px-2 py-1">
+                    {w.completed_total}/{PILOT_TARGET_COMPLETED}
+                  </td>
+                  <td className="px-2 py-1">{w.avg_stars === null ? "—" : Number(w.avg_stars).toFixed(1)}</td>
+                  <td className="px-2 py-1">
+                    {w.new_customers}/{w.returning_customers}
+                  </td>
+                  <td className="px-2 py-1">{w.active_providers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
