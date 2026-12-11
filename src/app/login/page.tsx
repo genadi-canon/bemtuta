@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getContext } from "@/lib/session";
 import { saveProfile } from "@/app/actions";
 import SubmitButton from "@/components/SubmitButton";
+import { legal } from "@/lib/legal";
 import PhoneLogin from "./PhoneLogin";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; step?: string; e?: string }> }) {
@@ -23,5 +24,5 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  return <PhoneLogin t={t.login} next={next} />;
+  return <PhoneLogin t={t.login} next={next} consent={legal[lang].consent} />;
 }

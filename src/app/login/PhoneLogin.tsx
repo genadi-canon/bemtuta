@@ -1,12 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeIlPhone } from "@/lib/phone";
 import type { Dict } from "@/lib/i18n";
 
-export default function PhoneLogin({ t, next }: { t: Dict["login"]; next: string }) {
+export default function PhoneLogin({
+  t,
+  next,
+  consent,
+}: {
+  t: Dict["login"];
+  next: string;
+  consent: [string, string, string, string];
+}) {
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -59,6 +68,16 @@ export default function PhoneLogin({ t, next }: { t: Dict["login"]; next: string
           <button className="btn w-full" disabled={busy}>
             {busy ? "…" : t.sendCode}
           </button>
+          <p className="text-center text-xs text-stone-500">
+            {consent[0]}
+            <Link href="/terms" className="underline">
+              {consent[1]}
+            </Link>
+            {consent[2]}
+            <Link href="/privacy" className="underline">
+              {consent[3]}
+            </Link>
+          </p>
         </form>
       ) : (
         <form onSubmit={verify} className="space-y-4">

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fmtDateTime, fmtNis } from "@/lib/format";
-import { nameOf, type Area, type Category, type Message, type Offer, type ProviderProfile, type Review, type Task } from "@/lib/types";
+import { MAX_OFFERS, nameOf, type Area, type Category, type Message, type Offer, type ProviderProfile, type Review, type Task } from "@/lib/types";
 import { adminSetBlocked, cancelTask, chooseOffer, leaveReview, markDone, reportProblem, sendOffer, withdrawOffer } from "@/app/actions";
 import SubmitButton from "@/components/SubmitButton";
 import StatusBadge from "@/components/StatusBadge";
@@ -60,14 +60,16 @@ export default async function TaskPage({
   }
 
   const myOffer = offers.find((o) => o.provider_id === user.id);
-  const canOffer = !isCustomer && task.status === "open" && provider?.status === "approved" && !myOffer;
+  const isFull = (task.offer_count ?? 0) >= MAX_OFFERS;
+  const mayOffer = !isCustomer && task.status === "open" && provider?.status === "approved" && !myOffer;
+  const canOffer = mayOffer && !isFull;
   const myReview = reviews.find((r) => r.author_id === user.id);
   const otherReview = reviews.find((r) => r.author_id !== user.id);
   const otherId = isCustomer ? task.chosen_provider_id : task.customer_id;
 
   return (
     <div className="space-y-5">
-      {e && <div className="alert">{t.common.error}</div>}
+      {e && <div className="alert">{e === "full" ? t.offer.full : t.common.error}</div>}
       {reported && <div className="note">{t.task.reported}</div>}
 
       <section className="card space-y-3">
@@ -169,6 +171,7 @@ export default async function TaskPage({
           <SubmitButton className="btn w-full">{t.offer.send}</SubmitButton>
         </form>
       )}
+      {mayOffer && isFull && e !== "full" && <div className="note">{t.offer.full}</div>}
       {myOffer && !isChosen && (
         <section className="card space-y-2">
           <h2 className="h2">{t.offer.yours}</h2>
@@ -238,11 +241,11 @@ export default async function TaskPage({
             <form action={leaveReview} className="space-y-3">
               <input type="hidden" name="task_id" value={task.id} />
               <p className="font-medium">{isCustomer ? t.review.rateProvider : t.review.rateCustomer}</p>
-              <div className="flex flex-row-reverse justify-end gap-1" dir="ltr">
+              <div className="star-input flex flex-row-reverse justify-end gap-1" dir="ltr">
                 {[5, 4, 3, 2, 1].map((n) => (
                   <label key={n} className="cursor-pointer">
                     <input type="radio" name="stars" value={n} required className="peer sr-only" />
-                    <span className="text-3xl text-stone-300 peer-checked:text-amber-500">★</span>
+                    <span className="text-3xl text-stone-300">★</span>
                   </label>
                 ))}
               </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { fmtDateTime, fmtNis } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
-import { nameOf, type Area, type Category, type Offer, type Task } from "@/lib/types";
+import { MAX_OFFERS, nameOf, type Area, type Category, type Offer, type Task } from "@/lib/types";
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { supabase, user, provider, lang, t } = await requireUser("/jobs");
@@ -44,7 +44,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       .limit(100);
     const { data: offered } = await supabase.from("offers").select("task_id").eq("provider_id", user.id);
     const done = new Set((offered ?? []).map((o) => o.task_id));
-    rows = ((tasks ?? []) as Task[]).filter((x) => !done.has(x.id)).map((task) => ({ task }));
+    // Tasks that already have the maximum number of offers are full: hide them.
+    rows = ((tasks ?? []) as Task[])
+      .filter((x) => !done.has(x.id) && (x.offer_count ?? 0) < MAX_OFFERS)
+      .map((task) => ({ task }));
   } else {
     const { data: offers } = await supabase
       .from("offers")

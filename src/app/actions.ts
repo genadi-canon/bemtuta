@@ -174,7 +174,7 @@ export async function sendOffer(fd: FormData) {
     message: str(fd, "message").slice(0, 1000),
     available_time: str(fd, "available_time").slice(0, 120),
   });
-  if (error) redirect(`/tasks/${taskId}?e=1`);
+  if (error) redirect(`/tasks/${taskId}?e=${error.message.includes("maximum number of offers") ? "full" : "1"}`);
 
   after(async () => {
     const admin = createAdminClient();
